@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.yolov8localobjectanalyzer.utils.Constants.CrashDebugTag
+import com.example.yolov8localobjectanalyzer.utils.FpsCounter
 import java.util.concurrent.Executors
 //Clean
 @Composable

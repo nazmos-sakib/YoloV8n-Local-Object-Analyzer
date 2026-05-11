@@ -47,7 +47,7 @@ fun CameraScreen(viewModel: CameraViewModel) {
 
     val detectedObjects by viewModel.detectedObjects.collectAsStateWithLifecycle()
     val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
-    val displayFps by viewModel.displayFps.collectAsStateWithLifecycle()
+    val previewViewFps by viewModel.previewViewFps.collectAsStateWithLifecycle()
     val imageProxyFps by viewModel.imageProxyFps.collectAsStateWithLifecycle()
     val inferenceFps by viewModel.inferenceFps.collectAsStateWithLifecycle()
 
@@ -172,7 +172,7 @@ fun CameraScreen(viewModel: CameraViewModel) {
             modifier = Modifier.align(Alignment.TopStart),
         ) {
             Text(
-                text = "Display FPS: ${"%.1f".format(displayFps)}",
+                text = "PreviewView FPS: ${"%.1f".format(previewViewFps)}",
                 modifier = Modifier
                     //.align(Alignment.TopStart)
                     .padding(16.dp,8.dp),

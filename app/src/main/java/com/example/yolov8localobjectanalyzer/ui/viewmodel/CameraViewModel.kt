@@ -16,6 +16,7 @@ import com.example.yolov8localobjectanalyzer.domain.model.DetectedObject
 import com.example.yolov8localobjectanalyzer.utils.Constants.ImageDebugTag
 import com.example.yolov8localobjectanalyzer.utils.Constants.PerformanceDebugTag
 import com.example.yolov8localobjectanalyzer.utils.Constants.UiDebugTag
+import com.example.yolov8localobjectanalyzer.utils.FpsCounter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,8 @@ class CameraViewModel(
     private val repository: ObjectDetectionRepository
 ) : ViewModel() {
 
+    private val inferenceFpsCounter = FpsCounter()
+    private val imageProxyFpsCounter = FpsCounter()
     private val _detectedObjects = MutableStateFlow<List<DetectedObject>>(emptyList())
     val detectedObjects: StateFlow<List<DetectedObject>> = _detectedObjects.asStateFlow()
 
@@ -39,37 +42,21 @@ class CameraViewModel(
 
     private val _imageProxyFps = MutableStateFlow(0f)
     val imageProxyFps: StateFlow<Float> = _imageProxyFps.asStateFlow()
-    private val _displayFps = MutableStateFlow(0f)
-    val displayFps: StateFlow<Float> = _displayFps.asStateFlow()
+    private val _previewViewFps = MutableStateFlow(0f)
+    val previewViewFps: StateFlow<Float> = _previewViewFps.asStateFlow()
 
     private val _inferenceFps = MutableStateFlow(0f)
     val inferenceFps: StateFlow<Float> = _inferenceFps.asStateFlow()
 
-    private var frameCount = 0
-    private var lastTime = System.currentTimeMillis()
 
     init {
         //initializeModel()
         repository.initialize()
     }
 
-    private var imageProxyFrameCount = 0L
-    private var imageProxyLastTimestamp = 0L
     fun  updateImageProxyFPS(){
-        val now = System.currentTimeMillis()
-        imageProxyFrameCount++
-        if (imageProxyLastTimestamp == 0L) {
-            imageProxyLastTimestamp = now
-            return
-        }
-
-        val diff = now - imageProxyLastTimestamp
-        if (diff >= 1000) {
-            _imageProxyFps.value = imageProxyFrameCount * 1000f / diff
-            //Log.d(PerformanceDebugTag, "Camera FPS: ${_cameraFps.value}")
-            imageProxyFrameCount = 0
-            imageProxyLastTimestamp = now
-        }
+        imageProxyFpsCounter.tick("Analyzer FPS")
+        _imageProxyFps.value = imageProxyFpsCounter.fps.toFloat()
     }
 
     fun processFrame(bitmap: Bitmap) {
@@ -86,7 +73,7 @@ class CameraViewModel(
                 Log.d(UiDebugTag, "viewmodel: processFrame: $results")
                 withContext(Dispatchers.Main) {
                     _detectedObjects.value = results
-                    updateCameraFPS()
+                    updateInferenceFPS()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -94,7 +81,7 @@ class CameraViewModel(
                 _isProcessing.value = false
             }
 
-            Log.d(PerformanceDebugTag, "viewModel: processFrame: time to inference:        ${System.currentTimeMillis()-now}")
+            Log.d(PerformanceDebugTag, "viewModel: processFrame: time to inference: ${System.currentTimeMillis()-now}")
         }
     }
 
@@ -160,7 +147,7 @@ class CameraViewModel(
 
         _isProcessing.value = true
         Log.d(PerformanceDebugTag, "viewModelFPSRateLimit")
-        updateCameraFPS()
+        updateInferenceFPS()
 
         viewModelScope.launch {
             delay(1000) // performance delay
@@ -184,22 +171,9 @@ class CameraViewModel(
 
 
 
-    private var cameraFrameCount = 0
-    private var lastCameraTimestamp = 0L
-    fun updateCameraFPS() {
-        val now = System.currentTimeMillis()
-        cameraFrameCount++
-        if (lastCameraTimestamp == 0L) {
-            lastCameraTimestamp = now
-            return
-        }
-        val diff = now - lastCameraTimestamp
-        if (diff >= 1000) {
-            _inferenceFps.value = cameraFrameCount * 1000f / diff
-            //Log.d(PerformanceDebugTag, "Camera FPS: ${_cameraFps.value}")
-            frameCount = 0
-            lastTime = now
-        }
+    fun updateInferenceFPS() {
+         inferenceFpsCounter.tick("Inference FPS")
+        _inferenceFps.value = inferenceFpsCounter.fps.toFloat()
     }
 
     override fun onCleared() {
@@ -207,6 +181,6 @@ class CameraViewModel(
     }
 
     fun updateDisplayFps(frameCount: Int) {
-        _displayFps.value = frameCount.toFloat()
+        _previewViewFps.value = frameCount.toFloat()
     }
 }
