@@ -1,7 +1,10 @@
 package com.example.yolov8localobjectanalyzer.utils
 
 object Constants {
-    const val MODEL_PATH = "yolov8n_float16.tflite"
+    const val MODEL_PATH_8N_16 = "yolov8n_float16.tflite"
+    const val MODEL_PATH_8N_32 = "yolov8n_float32.tflite"
+    const val MODEL_PATH_26N_16 = "yolo26n_float16.tflite"
+    const val MODEL_PATH_26N_32 = "yolo26n_float32.tflite"
 
     // YOLOv8 input size
     const val MODEL_INPUT_SIZE = 640

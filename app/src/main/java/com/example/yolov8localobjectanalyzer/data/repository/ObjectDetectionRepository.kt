@@ -24,7 +24,7 @@ class ObjectDetectionRepository(
 ) {
 
     init {
-        modelDataSource.loadModel(Constants.MODEL_PATH)
+        modelDataSource.loadModel(Constants.MODEL_PATH_26N_32)
     }
 
     /**
