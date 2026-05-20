@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.util.Log
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageProxy
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import com.example.yolov8localobjectanalyzer.utils.Constants.ImageDebugTag
 import com.example.yolov8localobjectanalyzer.utils.Constants.PerformanceDebugTag
 import com.example.yolov8localobjectanalyzer.utils.Constants.UiDebugTag
 import com.example.yolov8localobjectanalyzer.utils.FpsCounter
+import com.example.yolov8localobjectanalyzer.utils.extentions.rotateBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +92,7 @@ class CameraViewModel(
 
     var timeForSaveImage = System.currentTimeMillis()
     // /storage/emulated/0/Android/data/com.example.cameraobjectanalyzer/files/debug_xxx.jpg
-    fun saveImageProxy(context: Context, jpegBytes:  ByteArray, rotationDegree: Float) {
+    fun saveImageProxy(context: Context, jpegBytes:  ByteArray, rotationDegree: Int) {
 
 
         if (System.currentTimeMillis() - timeForSaveImage < 1000) return
@@ -98,16 +100,7 @@ class CameraViewModel(
         try {
             val bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
 
-            //metadata about how to transform geometry. stores a mathematical transformation description
-            val matrix = Matrix()
-            //“When you draw this image, rotate every pixel by X degrees around a pivot.”
-            matrix.postRotate(rotationDegree)
-
-            val rotatedBitmap = Bitmap.createBitmap(
-                bitmap, 0, 0,
-                bitmap.width, bitmap.height,
-                matrix, true
-            )
+            val rotatedBitmap = bitmap.rotateBitmap(rotationDegree,CameraSelector.DEFAULT_BACK_CAMERA)
 
             saveImageProxy(context,rotatedBitmap)
 
@@ -120,7 +113,8 @@ class CameraViewModel(
 
      fun saveImageProxy(context: Context, bitmap: Bitmap ) {
 
-         if (System.currentTimeMillis() - timeForSaveImage < 1000) return
+         val now = System.currentTimeMillis()
+         if (now - timeForSaveImage < 1000) return
 
         try {
             val file = File(
@@ -137,6 +131,7 @@ class CameraViewModel(
         } finally {
 
         }
+         timeForSaveImage = now
     }
 
 

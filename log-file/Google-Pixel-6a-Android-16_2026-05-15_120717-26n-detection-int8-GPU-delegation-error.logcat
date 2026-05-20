@@ -1,0 +1,22 @@
+java.lang.IllegalArgumentException: Cannot copy to a TensorFlowLite tensor (serving_default_images:0) with 1228800 bytes from a Java Buffer with 4915200 bytes.
+  at org.tensorflow.lite.TensorImpl.throwIfSrcShapeIsIncompatible(TensorImpl.java:426)
+  at org.tensorflow.lite.TensorImpl.setTo(TensorImpl.java:150)
+  at org.tensorflow.lite.NativeInterpreterWrapper.run(NativeInterpreterWrapper.java:260)
+  at org.tensorflow.lite.InterpreterImpl.runForMultipleInputsOutputs(InterpreterImpl.java:101)
+  at org.tensorflow.lite.Interpreter.runForMultipleInputsOutputs(Interpreter.java:95)
+  at org.tensorflow.lite.InterpreterImpl.run(InterpreterImpl.java:94)
+  at org.tensorflow.lite.Interpreter.run(Interpreter.java:95)
+  at com.example.yolov8localobjectanalyzer.data.datasource.LocalModelDataSource.runInference(LocalModelDataSource.kt:118)
+  at com.example.yolov8localobjectanalyzer.data.repository.ObjectDetectionRepository.detectObjects(ObjectDetectionRepository.kt:56)
+  at com.example.yolov8localobjectanalyzer.ui.viewmodel.CameraViewModel$processFrame$1.invokeSuspend(CameraViewModel.kt:73)
+  at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+  at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+  at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:113)
+  at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+  at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:589)
+  at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:823)
+  at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:720)
+  at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:707)
+
+
+

@@ -5,11 +5,15 @@ object Constants {
     const val MODEL_PATH_8N_32 = "yolov8n_float32.tflite"
     const val MODEL_PATH_26N_16 = "yolo26n_float16.tflite"
     const val MODEL_PATH_26N_32 = "yolo26n_float32.tflite"
+    const val MODEL_PATH_26N_FULL_INTEGER_QUANT = "yolo26n_full_integer_quant.tflite"
+    const val MODEL_PATH_26N_INT8 = "yolo26n_int8.tflite"
+    const val MODEL_PATH_26N_INTEGER_QUANT = "yolo26n_integer_quant.tflite"
 
     // YOLOv8 input size
     const val MODEL_INPUT_SIZE = 640
 
     // Confidence threshold
+    //const val CONFIDENCE_THRESHOLD = 0.5f
     const val CONFIDENCE_THRESHOLD = 0.5f
 
     // Non-maximum suppression threshold

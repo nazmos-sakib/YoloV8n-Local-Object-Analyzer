@@ -32,6 +32,7 @@ import java.util.concurrent.Executors
 @Composable
 fun CameraPreview(
     outputImageProxyFormat: Int,
+    camera: CameraSelector,
     onFrame: (ImageProxy,PreviewView) -> Unit,
 ) {
     val context = LocalContext.current
@@ -130,8 +131,7 @@ fun CameraPreview(
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
                     lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    //CameraSelector.DEFAULT_FRONT_CAMERA,
+                    camera,
                     preview,
                     analyzer
                 )
@@ -153,6 +153,7 @@ fun CameraPreview(
             .fillMaxSize()
             //when no aspect ratio is set previewView is width:1080 height: 2294
             //.aspectRatio(1f) //->1080x1080
+            .aspectRatio((4f / 3f))
     )
 
 

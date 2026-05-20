@@ -6,154 +6,89 @@ import android.graphics.RectF
 import android.util.Log
 import com.example.yolov8localobjectanalyzer.domain.model.DetectedObject
 import com.example.yolov8localobjectanalyzer.domain.model.LetterboxResult
-import com.example.yolov8localobjectanalyzer.utils.Constants.ModelOutpuDebugTag
 import com.example.yolov8localobjectanalyzer.utils.extentions.mapFromModel
-import kotlin.math.exp
+import org.tensorflow.lite.Tensor
+import kotlin.math.round
 
 object YOLOPostprocessor {
 
-    /**
-     * Parse YOLOv8 output and extract detected objects
-     *
-     * YOLOv8 output shape: [1, 84, 8400]
-     * Where:
-     * - 84 = 4 (bbox coordinates) + 80 (class probabilities)
-     * - 8400 = number of predictions (for 640x640 input)
-     */
-    fun parseOutputShape84x8400(
-        outputArray: Array<Array<FloatArray>>,
-        imageWidth: Int,
-        imageHeight: Int,
-        modelInputSize: Int
-    ): List<DetectedObject> {
-        val detections = mutableListOf<DetectedObject>()
-
-        // Output shape: [1, 84, 8400]
-        val predictions = outputArray[0]
-        val numPredictions = predictions[0].size // 8400
-        val numClasses = predictions.size - 4 // 80
-
-        for (i in 0 until numPredictions) {
-            // Get bounding box coordinates (center x, center y, width, height)
-            val cx = predictions[0][i]
-            val cy = predictions[1][i]
-            val w = predictions[2][i]
-            val h = predictions[3][i]
-
-            // Convert from center coordinates to top-left coordinates
-            // Scale from model input size to actual image size
-            val scaleX = imageWidth.toFloat() / modelInputSize
-            val scaleY = imageHeight.toFloat() / modelInputSize
-
-            var x1 = (cx - w / 2) * scaleX
-            var y1 = (cy - h / 2) * scaleY
-            var x2 = (cx + w / 2) * scaleX
-            var y2 = (cy + h / 2) * scaleY
-
-            // Clamp to image boundaries
-            x1 = x1.coerceIn(0f, imageWidth.toFloat())
-            y1 = y1.coerceIn(0f, imageHeight.toFloat())
-            x2 = x2.coerceIn(0f, imageWidth.toFloat())
-            y2 = y2.coerceIn(0f, imageHeight.toFloat())
-
-            // Get class probabilities
-            var maxConf = 0f
-            var maxClassId = 0
-
-            for (j in 0 until numClasses) {
-                val confidence = predictions[4 + j][i]
-                if (confidence > maxConf) {
-                    maxConf = confidence
-                    maxClassId = j
-                }
-            }
-
-            // Apply confidence threshold
-            if (maxConf >= Constants.CONFIDENCE_THRESHOLD) {
-                val boundingBox = RectF(x1, y1, x2, y2)
-                val label = if (maxClassId < Constants.COCO_CLASSES.size) {
-                    Constants.COCO_CLASSES[maxClassId]
-                } else {
-                    "unknown"
-                }
-
-                detections.add(
-                    DetectedObject(
-                        boundingBox = boundingBox,
-                        label = label,
-                        confidence = maxConf,
-                        classId = maxClassId
-                    )
-                )
-            }
-        }
-
-        // Apply Non-Maximum Suppression (NMS)
-        return nonMaximumSuppression(detections, Constants.NMS_THRESHOLD)
-    }
 
     /**
      * Parse YOLOv8 output for [1, 300, 6] format
      * Format: [batch, detections, (x1, y1, x2, y2, confidence, class_id)]
      */
-    fun parseOutputShape300x6(
+    fun parseOutputShapeInt300x6(
+        outputArray: Array<Array<ByteArray>>,
+        letterBox: LetterboxResult,
+        tensor: Tensor
+    ): List<DetectedObject> {
+        val scale = tensor.quantizationParams().scale
+        val zeroPoint = tensor.quantizationParams().zeroPoint
+
+        //Log.d("Int8Debug", "Sample detection raw [0]: ${outputArray[0][0].contentToString()}")
+
+        val dequantizedOutput = dequantizeInt8Output(
+            outputArray = outputArray,
+            scale = scale,
+            zeroPoint = zeroPoint
+            )
+        val sample = dequantizedOutput[0][0]
+        Log.d("Int8Debug", "Sample detection [0]: ${sample.contentToString()}")
+
+        return parseOutputShapeFloat300x6(dequantizedOutput, letterBox)
+    }
+
+    fun parseOutputShapeFloat300x6(
         outputArray: Array<Array<FloatArray>>,
         letterBox: LetterboxResult
     ): List<DetectedObject> {
-        val detections = mutableListOf<DetectedObject>()
-
-        // Output shape: [1, 300, 6]
-        val batchOutput = outputArray[0] // First batch
-        val numDetections = batchOutput.size // Should be 300
-        //Log.d(ModelOutpuDebugTag, "YoloPostProcess:parseOutputShape300x6: batchOutput: ${batchOutput.size}")
-
-        for (i in 0 until numDetections) {
-            val detection = batchOutput[i]
-
-            // Format: [x1, y1, x2, y2, confidence, class_id]
-            val x1 = detection[0]
-            val y1 = detection[1]
-            val x2 = detection[2]
-            val y2 = detection[3]
-            val confidence = detection[4]
-            val classId = detection[5].toInt()
-
-            // Skip invalid or low confidence detections
-            if (confidence < Constants.CONFIDENCE_THRESHOLD || x1 == 0f && y1 == 0f && x2 == 0f && y2 == 0f) {
-                continue
-            }
-
-            /*
-            * bounding box values between 0 and 1
-            * [left=0.0237, top=0.6415, right=0.1758, bottom=0.9997]
-            * These are normalized coordinates, NOT pixels.
-            * Convert to pixels:
-            * pixelX = normalizedX * inputWidth
-            * pixelY = normalizedY * inputHeight
-            * */
-            val boundingBox = RectF(x1, y1, x2, y2).mapFromModel(letterBox)
-            val label = if (classId < Constants.COCO_CLASSES.size) {
-                Constants.COCO_CLASSES[classId]
-            } else {
-                "unknown"
-            }
-
-            detections.add(
-                DetectedObject(
-                    boundingBox = boundingBox,
-                    label = label,
-                    confidence = confidence,
-                    classId = classId
-                )
-            )
-        }
-
-        // Apply Non-Maximum Suppression
-        return nonMaximumSuppression(detections, Constants.NMS_THRESHOLD)
-        //return detections
+        val detections = outputArray[0] // batch = 1
+        val parsed = detections.mapNotNull { parseDetection(it, letterBox) }
+        return nonMaximumSuppression(parsed, Constants.NMS_THRESHOLD)
     }
 
     /**
+     * Parse single detection
+     */
+    private fun parseDetection(
+        detection: FloatArray,
+        letterBox: LetterboxResult
+    ): DetectedObject? {
+
+        val x1 = detection[0]
+        val y1 = detection[1]
+        val x2 = detection[2]
+        val y2 = detection[3]
+        val confidence = detection[4]
+        val classRaw = detection[5]
+        if (confidence < Constants.CONFIDENCE_THRESHOLD ||
+            (x1 == 0f && y1 == 0f && x2 == 0f && y2 == 0f)
+        ) return null
+
+        val classId = round(classRaw).toInt()
+
+        /*
+        * bounding box values between 0 and 1
+        * [left=0.0237, top=0.6415, right=0.1758, bottom=0.9997]
+        * These are normalized coordinates, NOT pixels.
+        * Convert to pixels:
+        * pixelX = normalizedX * inputWidth
+        * pixelY = normalizedY * inputHeight
+        * */
+        val boundingBox = RectF(x1, y1, x2, y2).mapFromModel(letterBox)
+
+        val label = Constants.COCO_CLASSES.getOrElse(classId) { "unknown" }
+
+        return DetectedObject(
+            boundingBox = boundingBox,
+            label = label,
+            confidence = confidence,
+            classId = classId
+        )
+    }
+
+    /**
+     * NMS
      * Non-Maximum Suppression to remove overlapping detections
      */
     private fun nonMaximumSuppression(
@@ -201,4 +136,28 @@ object YOLOPostprocessor {
 
         return if (union > 0) intersection / union else 0f
     }
+
+
+
+    fun dequantizeInt8Output(
+        outputArray: Array<Array<ByteArray>>,
+        scale: Float = 0.30588585f,
+        zeroPoint: Int = -128
+    ): Array<Array<FloatArray>> {
+        val result = Array(1) { Array(300) { FloatArray(6) } }
+
+        // Iterate through batch (1), detections (300), and values (6)
+        for (b in outputArray.indices) {
+            for (i in outputArray[b].indices) {
+                for (j in outputArray[b][i].indices) {
+                    val int8Val = outputArray[b][i][j].toInt()
+                    // Dequantize: (int8_value - zero_point) * scale
+                    result[b][i][j] = (int8Val - zeroPoint) * scale
+                }
+            }
+        }
+
+        return result
+    }
+
 }

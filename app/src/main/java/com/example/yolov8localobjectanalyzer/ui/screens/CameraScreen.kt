@@ -5,6 +5,7 @@ package com.example.yolov8localobjectanalyzer.ui.screens
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.Log
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,8 @@ fun CameraScreen(viewModel: CameraViewModel) {
     * */
     //val outputImageProxyFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888
     val outputImageProxyFormat = ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888
+    val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+    //val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
 
     val context = LocalContext.current
 
@@ -103,6 +106,7 @@ fun CameraScreen(viewModel: CameraViewModel) {
 
         CameraPreview(
             outputImageProxyFormat = outputImageProxyFormat,
+            camera = cameraSelector,
             onFrame = {_imgProxy,_previewView->
 
                 //display how many times its been call and how many imageProxy has been discarded
@@ -123,7 +127,7 @@ fun CameraScreen(viewModel: CameraViewModel) {
 
                     //viewModel.debugInfo(_imgProxy,_previewView)
                     //val jpegBytes = _imgProxy.yuvToJpegByte(quality = 70)
-                    val rotatedBitMap = _imgProxy.rgbToBitmap().rotateBitmap(_imgProxy.imageInfo.rotationDegrees)
+                    val rotatedBitMap = _imgProxy.rgbToBitmap().rotateBitmap(_imgProxy.imageInfo.rotationDegrees,cameraSelector)
                     Log.d(PerformanceDebugTag, "CameraScreen: Time to prepare image: ${System.currentTimeMillis()-now}")
 
                     viewModel.processFrame( rotatedBitMap )
